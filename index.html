@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daftar nilai mahasiswa</title>
+<meta name="claude:search" content="Halaman rekap nilai mahasiswa untuk satu kelas berisi 31 mahasiswa. Pengguna memilih menu Tugas atau UTS, mengurutkan tabel, dan melihat nilai tiap mahasiswa; menu Tugas memuat keterangan tugas. Tampilan seperti kartu hasil studi dengan tabel nilai, angka ringkasan, dan grafik batang.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tenang, rapi, seperti lembar resmi bagian akademik
+   IDEA: kartu hasil studi — satu baris per mahasiswa, satu kartu rinci saat dipilih
+   PICTURE: kartu rinci dengan batang per komponen, terisi sesuai bobot
+   COLOUR and TYPE: putih, garis biru #0a5cff, merah #e6261f, amber #ffb400, hijau #00a05a; Figtree
+   LAYOUT: judul + ringkasan, pencarian + kartu rinci, lalu tabel lengkap */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mut:light-dark(#5b6470,#9aa4b1);--line:light-dark(#e3e7ec,#252b34);--soft:light-dark(#f4f6f9,#161b22);--blue:#0a5cff;--red:#e6261f;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-weight:800;line-height:1.05;text-wrap:balance;margin:0}h1{font-size:clamp(32px,5vw,48px)}h2{font-size:24px}
+.mut{color:var(--mut)}.scroll{overflow-x:auto}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-top:10px solid var(--blue)}
+.lede{max-width:66ch;margin:12px 0 0}
+.tabs{display:flex;gap:8px;margin-top:22px}.tabs button{min-height:44px;padding:0 22px;border:2px solid var(--line);border-radius:99px;background:var(--bg);font-weight:600;cursor:pointer}.tabs button[aria-selected=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:2px solid var(--ink)}
+.kpi{padding:14px 16px 4px 0}.kpi b{display:block;font-size:clamp(26px,3.4vw,36px);font-weight:800;line-height:1.1;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mut)}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<header class="band top">
+  <div class="wrap">
+    <h1>Daftar nilai mahasiswa</h1>
+    <p class="lede mut">Pilih menu untuk melihat rekap nilai Tugas atau UTS.</p>
+    <nav class="tabs" role="tablist" aria-label="Menu nilai">
+      <button role="tab" id="tab-tugas" data-v="tugas" aria-selected="true">Tugas</button>
+      <button role="tab" id="tab-uts" data-v="uts" aria-selected="false">UTS</button>
+    </nav>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+
+
+
+<style>
+.tbl-hd{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.tbl-hd select{height:44px;padding:0 10px;border:2px solid var(--line);border-radius:10px;background:var(--bg)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;background:var(--soft)}
+thead tr:first-child th{border-bottom:0}
+th.l,td.l{text-align:left}td.nm{white-space:normal;min-width:200px}
+tbody tr:hover{background:var(--soft)}
+tbody tr.on{background:color-mix(in srgb,var(--blue) 12%,transparent)}
+td.b{color:var(--mut)}th.kh{background:color-mix(in srgb,var(--blue) 10%,var(--soft))}td.ut{border-left:2px solid var(--line)}td.kt{white-space:normal;min-width:320px;max-width:520px;color:var(--mut);font-size:13px;line-height:1.45}td.tot{font-weight:800}
+.pill{display:inline-block;min-width:28px;padding:2px 8px;border-radius:99px;color:#fff;font-weight:800;text-align:center}
+th.g{text-align:center;border-left:1px solid var(--line)}td.s{border-left:1px solid var(--line)}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <div class="tbl-hd">
+      <h2 id="ttl">Rekap nilai Tugas</h2>
+      <label class="mut" style="font-size:14px">Urutkan
+        <select id="sort">
+          <option value="no">Nomor urut</option>
+          <option value="nama">Nama (A–Z)</option>
+          <option value="tinggi">Nilai tertinggi</option>
+          <option value="rendah">Nilai terendah</option>
+        </select>
+      </label>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead id="th"></thead>
+        <tbody id="tb"></tbody>
+      </table>
+    </div>
+    <p class="note" id="foot"></p>
+  </div>
+</section>
+
+<script>
+{
+const K=[
+ {k:'Aktivitas Partisipatif',w:10},{k:'Hasil Proyek',w:30},{k:'Tugas',w:5},
+ {k:'Quiz',w:15},{k:'UTS',w:20},{k:'UAS',w:20}];
+// [NPM, Nama, nilai x6, bobot x6, nilai angka, huruf]
+const raw=`243405516012|SALWA ALIA RAHMAH|0|0|0|0|80|4|26.67|4|80|16|0|0|24|E
+25306241004|CHELSEA KHALISAH|0|0|0|0|80|4|26.67|4|80|16|0|0|24|E
+25306241005|WANDA MALIYA|0|0|0|0|80|4|26.67|4|80|16|0|0|24|E
+25306241006|BUNGA ANINDYA PUTRI|0|0|0|0|80|4|26.67|4|90|18|0|0|26|E
+25306241007|NABILAH DWI AZIMA|0|0|0|0|80|4|26.67|4|78|15.6|0|0|23.6|E
+25306241012|IRSAN NURSANDI|0|0|0|0|85|4.25|26.67|4|75|15|0|0|23.25|E
+25306241013|SABRINA ERYUNANZA|0|0|0|0|80|4|26.67|4|78|15.6|0|0|23.6|E
+25306241014|MUHAMMAD PASHA ZIADATULLAH|0|0|0|0|85|4.25|26.67|4|90|18|0|0|26.25|E
+25306241015|NUR AINI RAMADHANI|0|0|0|0|85|4.25|26.67|4|90|18|0|0|26.25|E
+25306241016|MUHAMMAD RAZAN ARRASYID|0|0|0|0|80|4|26.67|4|75|15|0|0|23|E
+25306241017|MUHAMMAD HASBI ILMAN FAUZI|0|0|0|0|85|4.25|26.67|4|90|18|0|0|26.25|E
+25306241018|SAFA PUTRI SYABILLA|0|0|0|0|80|4|26.67|4|85|17|0|0|25|E
+25306241020|FINA SANIA KAILA PONTOH|0|0|0|0|80|4|26.67|4|80|16|0|0|24|E
+25306241024|CHELSEA YAKAXANDRIA|0|0|0|0|80|4|26.67|4|78|15.6|0|0|23.6|E
+25306241025|MUHAMMAD RIFANDI|0|0|0|0|85|4.25|26.67|4|75|15|0|0|23.25|E
+25306241026|ROMY RAFAEL|0|0|0|0|78|3.9|26.67|4|75|15|0|0|22.9|E
+25306241028|REVAN KURNIAWAN|0|0|0|0|85|4.25|26.67|4|90|18|0|0|26.25|E
+25306241031|NADYA ALYA HAKIM|0|0|0|0|80|4|26.67|4|85|17|0|0|25|E
+25306241033|HAICHAL FATHIN MAULUDIN|0|0|0|0|78|3.9|26.67|4|75|15|0|0|22.9|E
+25306241037|ICHA ALENA PUTRI|0|0|0|0|80|4|26.67|4|90|18|0|0|26|E
+25306241040|DAFFA MUHAMMAD|0|0|0|0|78|3.9|26.67|4|80|16|0|0|23.9|E
+25306241043|RIANTI WULAN A|0|0|0|0|78|3.9|26.67|4|80|16|0|0|23.9|E
+25306241045|ALYA ALMAS AZ-ZAHRA|0|0|0|0|78|3.9|26.67|4|78|15.6|0|0|23.5|E
+25306241048|AULIA RAHMA|0|0|0|0|80|4|26.67|4|80|16|0|0|24|E
+25306241053|BINTANG SATRIA DEWANTARA|0|0|0|0|78|3.9|16.67|2.5|20|4|0|0|10.4|E
+25306241054|BAGAS FALLAH SYA'BANA|0|0|0|0|80|4|26.67|4|85|17|0|0|25|E
+25306241056|NEZA ALDELA RIZAL|0|0|0|0|70|3.5|26.67|4|70|14|0|0|21.5|E
+25306241057|MOHAMMAD HAFIZ|0|0|0|0|80|4|26.67|4|90|18|0|0|26|E
+25306241061|CHRISTOPHORUS WISNU PRATAMA|0|0|0|0|80|4|26.67|4|80|16|0|0|24|E
+25306241064|KAYRA ZALFASAIDAH HAKIM NOOR|0|0|0|0|80|4|23.33|3.5|50|10|0|0|17.5|E
+25306241066|CRISTIAN NAINGGOLAN|0|0|0|0|80|4|26.67|4|80|16|0|0|24|E`;
+const KET={"25306241025": "Sangat baik. Isi About lengkap (tabel pendidikan, pelatihan, pengalaman, skill), link dan gambar berfungsi, tampilan kreatif. Perlu alt pada semua gambar (navigasi dan kontak hanya berupa gambar), title bukan \"Document\", <li> di dalam <ul>, nomor wa.me berformat 62, dan perbaiki nama \"Fendy\".", "25306241016": "Baik. Isi About lengkap (data diri, pendidikan, skill), link antarhalaman dan mailto: berfungsi, foto diberi alt. File foto tidak ikut diunggah sehingga tidak tampil; perlu letakkan navigasi di atas, hindari <h3>/<ol> di dalam <p>, dan tutup tag <\/footer>.", "25306241053": "Cukup baik. Website lengkap dan rapi, link, foto dengan alt, dan mailto: utama berfungsi. Masih ada sisa template: tombol Kirim Email mengarah ke emailanda@gmail.com dan komentar petunjuk \"Ganti atribut src\" belum dihapus.", "25306241033": "Cukup baik. Isi About cukup lengkap (tabel pendidikan, PKL, skill) dan link antarhalaman berfungsi. Semua gambar (judul, foto, ikon kontak, tombol) tidak tampil karena berada di folder image/ tetapi src tanpa path (perlu ../image/...); perlu alt, <li> di dalam <ul>, dan nomor wa.me berformat 62.", "25306241026": "Cukup baik. Isi About lengkap (pengalaman, tabel skill, event) dan link antarhalaman berfungsi. Foto dan ikon kontak tidak tampil karena berada di folder Image/ tetapi src tanpa path (perlu ../Image/...); perlu alt pada gambar dan nomor wa.me berformat 62.", "25306241013": "Baik. Link antarhalaman dan mailto: berfungsi, tampilan rapi. Perlu alt pada foto (hapus sisa teks \"Placeholder\"), perbaiki href Instagram yang rusak, tambahkan lang dan meta charset, serta lengkapi riwayat pendidikan dan skill.", "25306241018": "Baik. Kode bersih, link, foto dengan alt, dan mailto: berfungsi. Perlu bungkus menu dalam <nav>, jangan menaruh <h3> di dalam <b>, tampilkan alamat email di teks link, dan tulis pengalaman yang lebih spesifik.", "243405516012": "Baik. Struktur rapi, link, foto dengan alt, dan mailto: berfungsi, portofolio menarik. Perlu lengkapi nama SMA (masih \"SMA / Sederajat\") dan gunakan tag <header>/<main>.", "25306241005": "Baik. Isi sangat lengkap (tabel pendidikan, skill, 3 proyek), header/nav/main/footer dipakai. Perlu alt pada foto, tutup tag <a> pada tombol Kirim Email, gunakan mailto:, hapus anchor #home/#about yang tidak ada, dan perbaiki typo.", "25306241007": "Baik. Isi lengkap, mailto: dan link media sosial berfungsi, ada header dan footer. Perlu tambahkan link About di navigasi Home, title berbeda tiap halaman (bukan \"MySpace\" semua), tutup tag <\/b>, dan alt pada foto.", "25306241031": "Baik. Struktur rapi (header, nav, main, footer), link, foto dengan alt, dan mailto: berfungsi. Perlu path gambar memakai / (bukan \\), hapus atribut asing \"photoofme\" dan spasi pada \"mailto: \", serta lengkapi isi halaman Home.", "25306241056": "Kurang. Masih memakai template yang belum diisi (\"Nama Lengkap Kamu\", \"SMA Nama Sekolah Kamu\", komentar GANTI), halaman Contact tidak ada, link About mengarah ke about.html padahal file bernama biodata.html, dan foto diambil dari URL luar.", "25306241015": "Sangat baik. Isi lengkap dan detail (tabel pendidikan dan skill, kontak), link dan mailto: berfungsi. Perlu alt pada gambar, jangan menaruh <h3>/<table> langsung di dalam <ol>, dan tambahkan footer.", "25306241028": "Sangat baik. Isi lengkap (tabel pendidikan, skill, proyek dengan link), foto dengan alt dan mailto: berfungsi. Perlu samakan huruf nama file di link (about.html vs About.html) dan rapikan tag <font>/<a> yang tertutup tidak urut.", "25306241043": "Cukup baik. Isi lengkap termasuk portofolio. Semua link dan gambar memakai alamat lokal (C:\\Users\\...) sehingga tidak berfungsi di komputer lain; perlu path relatif, nama index.html, mailto: pada email, dan perbaiki typo \"widht\".", "25306241017": "Sangat baik. Isi sangat lengkap (tabel pendidikan, minat, skill, proyek, kontak), link dan foto berfungsi. Perlu alt pada gambar, mailto: untuk email, hapus <\/div> berlebih dan tanda kutip ganda pada <img>, serta perbaiki typo.", "25306241064": "Baik. Isi pendidikan dan skill ada. Tag <head> dipakai di dalam body (seharusnya <header>), link email dan media sosial mengarah ke file .html yang tidak ada, huruf besar-kecil nama file tidak konsisten, title masih \"Document\", dan perlu footer.", "25306241012": "Sangat baik. Isi About sangat lengkap (pengalaman, pendidikan, skill), foto dengan alt dan mailto: berfungsi. Perlu perbaiki tanda kutip link Instagram, tag <h3> yang ditutup <\/h1>, nilai height \"14S0px\", dan hindari spasi pada nama file.", "25306241057": "Baik. Kode bersih, link, foto, dan mailto: berfungsi, ada tabel skill. Perlu isi alt pada foto, pindahkan <style> ke <head>, beri pemisah navigasi di semua halaman, dan tambahkan pengalaman/proyek.", "25306241014": "Sangat baik. Isi kaya (tabel pendidikan, skill, pengalaman, fakta menarik, form pesan), link, foto, dan mailto: berfungsi. Perlu tanda kutip pada href, alt pada gambar, title berbeda tiap halaman, dan footer.", "25306241066": "Baik. Link antarhalaman dan foto berfungsi, isi About lengkap. Perlu ganti \"emailto:\" menjadi mailto:, perbaiki tag <p> bersarang/tidak ditutup, beri alt pada foto, dan tambahkan pengalaman/proyek.", "25306241040": "Cukup baik. Isi lengkap termasuk pengalaman, foto tampil. Link navigasi memakai alamat lokal (file:///d:/VSC/...) sehingga tidak berfungsi di komputer lain; perlu link relatif, mailto: (bukan emailto:), dan alt pada foto.", "25306241020": "Baik. Isi lengkap (pendidikan, skill, pengalaman, proyek), link dan foto berfungsi. Perlu perbaiki link email (\"email to:\" menjadi mailto:, dan @ yang hilang) serta beri alt pada foto.", "25306241037": "Baik. Isi lengkap dan menarik, link, foto, dan mailto: berfungsi, ada tabel skill. Perlu alt pada foto, jangan menaruh <p> langsung di dalam <ul>, dan tambahkan footer serta pengalaman/proyek.", "25306241061": "Baik. Struktur sangat rapi (tag semantik, title dan meta tiap halaman), link, foto, dan mailto: berfungsi. Perlu alt pada foto profil serta isi proyek/pengalaman yang lebih beragam.", "25306241024": "Baik. Isi lengkap dan rapi, tag tertutup, link dan foto berfungsi. Perlu ganti <title> \"Document\" di semua halaman, letakkan navigasi di atas, beri alt pada gambar, dan jadikan email link mailto:.", "25306241004": "Baik. Isi lengkap (pendidikan, skill, proyek bergambar, kontak), link dan path gambar benar. Perlu tutup tag <img>, perbaiki tanda kutip pada link email, beri alt pada gambar, dan namai halaman utama index.html.", "25306241006": "Baik. Kode rapi dan valid, link, foto (dengan alt), dan mailto: berfungsi. Perlu perbaiki alamat email pertama (gmailcom tanpa titik), tag semantik, dan isi pengalaman yang lebih spesifik.", "25306241054": "Baik. Kode sederhana dan bersih, link, foto, dan mailto: berfungsi. Perlu tag semantik (header/nav/main/footer), alt pada gambar, judul di halaman About, dan isi pengalaman/proyek.", "25306241048": "Baik. Website rapi, link dan gambar berfungsi, isi lengkap. Perlu atribut alt pada gambar dan mailto: untuk email.", "25306241045": "Cukup baik. Isi lengkap 3 halaman, tetapi nama file ganda (.html.html) membuat link rusak, path foto salah, dan beberapa tag tidak ditutup."};
+const D=raw.split('\n').map((l,i)=>{const p=l.split('|');const c=[];for(let j=0;j<6;j++)c.push({n:+p[2+j*2],b:+p[3+j*2]});return{no:i+1,npm:p[0],nama:p[1],c,angka:+p[14],huruf:p[15],ket:KET[p[0]]||''}});
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const f=x=>(Math.round(x*100)/100).toLocaleString('id-ID',{maximumFractionDigits:2});
+const gc=h=>({A:'var(--green)',B:'var(--blue)',C:'var(--amber)',D:'#e67a1f',E:'var(--red)'}[h[0]]||'var(--mut)');
+const title=s=>s.toLowerCase().replace(/(^|[\s'-])\S/g,m=>m.toUpperCase());
+const $=id=>document.getElementById(id);
+
+// hanya Tugas (indeks 2) dan UTS (indeks 4) yang ditampilkan
+const S=[{k:'Tugas',i:2},{k:'UTS',i:4}];
+const T=d=>d.c[2].n,U=d=>d.c[4].n;
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const col=v=>v>=80?'var(--green)':v>=70?'var(--blue)':v>=60?'var(--amber)':'var(--red)';
+let view='tugas';
+try{const v=location.hash.slice(1);if(v==='uts'||v==='tugas')view=v}catch(e){}
+function kpis(){
+  const G=view==='tugas'?T:U,a=D.map(G);
+  $('kpis').innerHTML=[[D.length,'Mahasiswa'],[f(mean(a)),'Rata-rata '+(view==='tugas'?'Tugas':'UTS')],[f(Math.max(...a)),'Nilai tertinggi'],[f(Math.min(...a)),'Nilai terendah']]
+   .map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+}
+function table(){
+  const G=view==='tugas'?T:U,by=$('sort').value,r=[...D];
+  if(by==='nama')r.sort((a,b)=>a.nama.localeCompare(b.nama));
+  if(by==='tinggi')r.sort((a,b)=>G(b)-G(a)||a.no-b.no);
+  if(by==='rendah')r.sort((a,b)=>G(a)-G(b)||a.no-b.no);
+  const base=d=>`<td>${d.no}</td><td class="l">${esc(d.npm)}</td><td class="l nm">${esc(d.nama)}</td>`;
+  if(view==='tugas'){
+    $('th').innerHTML=`<tr><th>No</th><th class="l">NPM</th><th class="l">Nama mahasiswa</th><th class="g">Tugas</th><th class="l kh">Keterangan tugas</th></tr>`;
+    $('tb').innerHTML=r.map(d=>`<tr>${base(d)}<td class="s tot">${f(T(d))}</td><td class="l kt">${esc(d.ket)}</td></tr>`).join('');
+  }else{
+    $('th').innerHTML=`<tr><th>No</th><th class="l">NPM</th><th class="l">Nama mahasiswa</th><th class="g">UTS</th></tr>`;
+    $('tb').innerHTML=r.map(d=>`<tr>${base(d)}<td class="s tot">${f(U(d))}</td></tr>`).join('');
+  }
+}
+function show(v){
+  view=v;
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
+  $('ttl').textContent='Rekap nilai '+(v==='tugas'?'Tugas':'UTS');
+  try{history.replaceState(null,'','#'+v)}catch(e){}
+  kpis();table();
+}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)show(b.dataset.v)});
+$('sort').addEventListener('change',table);
+show(view);
+}
+</script>
+</body>
+</html>
